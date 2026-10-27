@@ -3,13 +3,14 @@
 ## Current state
 
 The nine production models (seven offenses plus combined violent and property)
-and merged outputs completed successfully on 2026-10-16 from the August 2026
-RTCI sample. No model process should normally be running. Do not start
-duplicate fits, and never fit crime types in parallel.
+and merged outputs completed successfully on 2026-10-26 from the revised
+August 2026 RTCI sample (`crime_202608_1792178186.csv`). No model process
+should normally be running. Do not start duplicate fits, and never fit crime
+types in parallel.
 
-Production contains 563,600 city-month-offense rows from 547 cities, January
+Production contains 563,592 city-month-offense rows from 547 cities, January
 2017 through August 2026. All 547 cities have finite cached coordinates. The
-paper reports only the seven offenses (439,016 rows); the app shows all nine. `src/validate_outputs.R` independently
+paper reports only the seven offenses (439,012 rows); the app shows all nine. `src/validate_outputs.R` independently
 reloads every saved model and verifies convergence, the Hessian, run signatures,
 finite components, and equality between the reconstructed linear predictor and
 `predict(fit, type = "link")`.

@@ -6,15 +6,15 @@
     "agency_names": "https://github.com/AH-Datalytics/cde-population/tree/master"
   },
   "source_ref": "main",
-  "downloaded_at_utc": "2026-10-16 14:00:28",
+  "downloaded_at_utc": "2026-10-26 13:01:10",
   "files": {
     "crime_data": {
-      "name": "crime_202608_1792092221.csv",
-      "path": "downloads/archive/crime_202608_1792092221.csv",
-      "revision": "81c6a16c259f4404b7e896236b75864d-2",
-      "source_url": "https://crimeindex-data.s3.us-east-1.amazonaws.com/downloads/archive/crime_202608_1792092221.csv",
-      "file_size_bytes": 19618625,
-      "md5": "8f53c7d4277ca1ef21d5b42818998b51"
+      "name": "crime_202608_1792178186.csv",
+      "path": "downloads/archive/crime_202608_1792178186.csv",
+      "revision": "45f303c56491ccc60bb77bcbad3835e4-2",
+      "source_url": "https://crimeindex-data.s3.us-east-1.amazonaws.com/downloads/archive/crime_202608_1792178186.csv",
+      "file_size_bytes": 19619189,
+      "md5": "54e249cce232ff68596d72a6fa99acc4"
     },
     "agency_source": {
       "name": "pre_processed.csv",
@@ -41,6 +41,6 @@
       "md5": "912b767e0faefced4e3cd090c531bb13"
     }
   },
-  "data_changed": false,
+  "data_changed": true,
   "metadata_inputs_changed": true
 }
