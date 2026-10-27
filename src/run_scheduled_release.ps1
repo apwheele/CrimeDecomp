@@ -30,6 +30,8 @@ function Resolve-Executable {
   throw "Required executable was not found: $Name"
 }
 
+. (Join-Path $PSScriptRoot "native_command.ps1")
+
 function Invoke-External {
   param(
     [Parameter(Mandatory = $true)]
@@ -37,9 +39,18 @@ function Invoke-External {
     [string[]]$Arguments = @()
   )
 
-  & $FilePath @Arguments
-  if ($LASTEXITCODE -ne 0) {
-    throw "$FilePath $($Arguments -join ' ') failed with exit code $LASTEXITCODE."
+  # Stderr notices (the autocrlf LF warning, WSL path translation) must
+  # not become terminating errors. The process exit code decides.
+  $previousErrorActionPreference = $ErrorActionPreference
+  try {
+    $ErrorActionPreference = "Continue"
+    & $FilePath @Arguments
+    $exitCode = $LASTEXITCODE
+  } finally {
+    $ErrorActionPreference = $previousErrorActionPreference
+  }
+  if ($exitCode -ne 0) {
+    throw "$FilePath $($Arguments -join ' ') failed with exit code $exitCode."
   }
 }
 
@@ -55,19 +66,25 @@ function Invoke-ExternalCapture {
   try {
     $ErrorActionPreference = "Continue"
     if ($StandardOutputOnly) {
-      $output = & $FilePath @Arguments 2>$null
+      # Discard stderr entirely. Used for the WSL process probe, whose
+      # stale-PATH translation notice is not useful in a process list.
+      $merged = & $FilePath @Arguments 2>$null
     } else {
-      $output = & $FilePath @Arguments 2>&1
+      $merged = & $FilePath @Arguments 2>&1
     }
     $exitCode = $LASTEXITCODE
   } finally {
     $ErrorActionPreference = $previousErrorActionPreference
   }
+  $split = Split-NativeCommandOutput $merged
   if ($exitCode -ne 0) {
-    $detail = [string]::Join([Environment]::NewLine, @($output))
+    $detail = @($split.Stdout, $split.Stderr | Where-Object { $_ }) -join [Environment]::NewLine
     throw "$FilePath $($Arguments -join ' ') failed:`n$detail"
   }
-  return [string]::Join([Environment]::NewLine, @($output)).Trim()
+  if (-not $StandardOutputOnly -and $split.Stderr) {
+    Write-Host $split.Stderr
+  }
+  return $split.Stdout
 }
 
 function Test-AllowedReleasePath {
@@ -177,13 +194,14 @@ try {
   $initialStatus = Invoke-ExternalCapture -FilePath $gitExecutable -Arguments @(
     "-C", $repositoryRoot, "status", "--porcelain=v1", "--untracked-files=no"
   )
-  if ($initialStatus) {
-    throw "Tracked files must be unchanged before the scheduled release:`n$initialStatus"
+  $initialStatusPaths = @(Get-GitPorcelainPaths $initialStatus)
+  if ($initialStatusPaths.Count -gt 0) {
+    throw "Tracked files must be unchanged before the scheduled release:`n$($initialStatusPaths -join "`n")"
   }
   $initialUntrackedText = Invoke-ExternalCapture -FilePath $gitExecutable -Arguments @(
     "-C", $repositoryRoot, "ls-files", "--others", "--exclude-standard"
   )
-  $initialUntracked = @($initialUntrackedText -split "`r?`n" | Where-Object { $_ })
+  $initialUntracked = @(Get-GitPathLines $initialUntrackedText)
   $untrackedInRelease = @($initialUntracked | Where-Object { Test-AllowedReleasePath -Path $_ })
   if ($untrackedInRelease.Count -gt 0) {
     throw "Untracked files inside the release paths would be committed:`n$($untrackedInRelease -join "`n")"
@@ -245,7 +263,7 @@ try {
   $rawStatus = Invoke-ExternalCapture -FilePath $gitExecutable -Arguments @(
     "-C", $repositoryRoot, "status", "--porcelain=v1", "--", "src/data/raw"
   )
-  $rawChangedFiles = @($rawStatus -split "`r?`n" | Where-Object { $_ } | ForEach-Object { $_.Substring(3) })
+  $rawChangedFiles = @(Get-GitPorcelainPaths $rawStatus)
   # source_metadata.json alone changes when only the FBI agency name list was
   # updated (monthly); that is recorded without a render
   $rawChanges = @($rawChangedFiles | Where-Object { $_ -ne "src/data/raw/source_metadata.json" })
@@ -348,12 +366,14 @@ try {
     $changedText = Invoke-ExternalCapture -FilePath $gitExecutable -Arguments @(
       "-C", $repositoryRoot, "diff", "--name-only", "HEAD", "--"
     )
-    $changedPaths = @($changedText -split "`r?`n" | Where-Object { $_ })
+    # Stdout only. Git's "LF will be replaced by CRLF" notice is stderr
+    # and must not be classified as an unexpected path.
+    $changedPaths = @(Get-GitPathLines $changedText)
     $untrackedText = Invoke-ExternalCapture -FilePath $gitExecutable -Arguments @(
       "-C", $repositoryRoot, "ls-files", "--others", "--exclude-standard"
     )
-    $untrackedPaths = @($untrackedText -split "`r?`n" |
-      Where-Object { $_ -and $_ -notin $initialUntracked })
+    $untrackedPaths = @(Get-GitPathLines $untrackedText |
+      Where-Object { $_ -notin $initialUntracked })
     $unexpectedPaths = @($changedPaths + $untrackedPaths | Sort-Object -Unique |
       Where-Object { -not (Test-AllowedReleasePath -Path $_) })
     if ($unexpectedPaths.Count -gt 0) {
@@ -375,9 +395,16 @@ try {
       "src/data/raw", "paper.pdf", "paper.docx", "paper.md",
       "output/markdown/images"
     )
-    & $gitExecutable -C $repositoryRoot diff --cached --quiet
-    $hasReleaseChanges = $LASTEXITCODE -eq 1
-    if ($LASTEXITCODE -notin @(0, 1)) {
+    $previousErrorActionPreference = $ErrorActionPreference
+    try {
+      $ErrorActionPreference = "Continue"
+      & $gitExecutable -C $repositoryRoot diff --cached --quiet
+      $cachedDiffExit = $LASTEXITCODE
+    } finally {
+      $ErrorActionPreference = $previousErrorActionPreference
+    }
+    $hasReleaseChanges = $cachedDiffExit -eq 1
+    if ($cachedDiffExit -notin @(0, 1)) {
       throw "Unable to inspect the staged scheduled-release changes."
     }
     if ($hasReleaseChanges) {

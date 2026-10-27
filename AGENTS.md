@@ -247,6 +247,12 @@ the same validated model run.
   and inspect the PDF; do not treat those warnings alone as a failed render.
 - WSL may print `Failed to translate 'G:\CrimScraper'` because of a stale Windows
   PATH entry. It did not affect any validated fit.
+- With `core.autocrlf=true`, Git warns when a changed working-tree file uses
+  LF and checkout would rewrite it as CRLF. The 2026-10-26 weekly release
+  treated that stderr notice as an unexpected path and committed nothing.
+  `src/native_command.ps1` keeps stderr out of parsed Git output, and
+  `src/data/raw/*.csv` is marked `eol=lf` in `.gitattributes`. The notice can
+  still appear in the log. It is not a changed file.
 - Do not request `predict(..., cov.fit = TRUE)` for city/global contrasts on a
   full saved model. `glmmTMB` attempts covariance calculations over the complete
   random-effect system and exhausted the WSL session in testing. The saved

@@ -1,0 +1,7 @@
+# The Crime Index download and readr write these with LF. Pin that so
+# Windows core.autocrlf does not warn, during git diff, that Git will
+# rewrite the working copy as CRLF. That warning stopped the 2026-10-26
+# weekly release from committing. source_metadata.json stays unset: the
+# Windows jsonlite write is CRLF, and eol=lf would warn the other way.
+src/data/raw/*.csv text eol=lf
+src/data/raw/*.md text eol=lf

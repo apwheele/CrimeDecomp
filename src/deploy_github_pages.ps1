@@ -17,6 +17,8 @@ $stagingRoot = Join-Path (
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 $worktreeAdded = $false
 
+. (Join-Path $PSScriptRoot "native_command.ps1")
+
 function Invoke-GitCapture {
   param(
     [Parameter(Mandatory = $true)]
@@ -27,20 +29,25 @@ function Invoke-GitCapture {
 
   $previousErrorActionPreference = $ErrorActionPreference
   try {
-    # Windows PowerShell 5 wraps ordinary native stderr (including Git progress)
-    # as ErrorRecord objects when the caller uses Stop. Git's exit code remains
-    # the authoritative success signal.
+    # Windows PowerShell 5 wraps ordinary native stderr (including Git progress
+    # and the autocrlf LF notice) as ErrorRecord objects. Git's exit code
+    # remains the authoritative success signal. Returned text is stdout only,
+    # so a warning cannot be parsed as a commit hash or a ref.
     $ErrorActionPreference = "Continue"
-    $output = & git -C $WorkingDirectory @Arguments 2>&1
+    $merged = & git -C $WorkingDirectory @Arguments 2>&1
     $exitCode = $LASTEXITCODE
   } finally {
     $ErrorActionPreference = $previousErrorActionPreference
   }
+  $split = Split-NativeCommandOutput $merged
   if ($exitCode -ne 0) {
-    $detail = [string]::Join([Environment]::NewLine, @($output))
+    $detail = @($split.Stdout, $split.Stderr | Where-Object { $_ }) -join [Environment]::NewLine
     throw "git $($Arguments -join ' ') failed:`n$detail"
   }
-  return [string]::Join([Environment]::NewLine, @($output)).Trim()
+  if ($split.Stderr) {
+    Write-Host $split.Stderr
+  }
+  return $split.Stdout
 }
 
 function Assert-GitQuiet {
@@ -51,12 +58,19 @@ function Assert-GitQuiet {
     [string]$FailureMessage
   )
 
-  & git -C $repositoryRoot @Arguments
-  if ($LASTEXITCODE -eq 1) {
+  $previousErrorActionPreference = $ErrorActionPreference
+  try {
+    $ErrorActionPreference = "Continue"
+    & git -C $repositoryRoot @Arguments
+    $exitCode = $LASTEXITCODE
+  } finally {
+    $ErrorActionPreference = $previousErrorActionPreference
+  }
+  if ($exitCode -eq 1) {
     throw $FailureMessage
   }
-  if ($LASTEXITCODE -ne 0) {
-    throw "git $($Arguments -join ' ') failed with exit code $LASTEXITCODE."
+  if ($exitCode -ne 0) {
+    throw "git $($Arguments -join ' ') failed with exit code $exitCode."
   }
 }
 
@@ -245,9 +259,16 @@ try {
     Write-Host $addOutput
   }
 
-  & git -C $stagingRoot diff --cached --quiet
-  $hasChanges = $LASTEXITCODE -eq 1
-  if ($LASTEXITCODE -notin @(0, 1)) {
+  $previousErrorActionPreference = $ErrorActionPreference
+  try {
+    $ErrorActionPreference = "Continue"
+    & git -C $stagingRoot diff --cached --quiet
+    $cachedDiffExit = $LASTEXITCODE
+  } finally {
+    $ErrorActionPreference = $previousErrorActionPreference
+  }
+  $hasChanges = $cachedDiffExit -eq 1
+  if ($cachedDiffExit -notin @(0, 1)) {
     throw "Unable to compare the staged GitHub Pages bundle."
   }
 
