@@ -45,15 +45,15 @@ is not a test of why crime changed, and it is not a forecasting model.
 
 # Data and rate construction
 
-I use 439,012 city-month-offense observations from 547 RTCI cities,
-covering 7 offenses from January 2017 through August 2026. I do not
+I use 476,611 city-month-offense observations from 588 RTCI cities,
+covering 7 offenses from January 2017 through September 2026. I do not
 impose a population threshold. For the figures, a monthly count $Y$ and
 population $N$ are displayed as $12(Y/N)100{,}000$. This is an
 annualized rate per 100,000: it preserves the observed monthly count but
 puts cities on a familiar scale.
 
-The upstream files used for this build were downloaded on October 26,
-2026 at 13:01 UTC. Before rendering, the workflow checks the current
+The upstream files used for this build were downloaded on November 23,
+2026 at 14:04 UTC. Before rendering, the workflow checks the current
 RTCI file revisions and atomically replaces only source files whose
 contents changed. A content-signature change triggers the sequential
 model workflow; otherwise the validated checkpoints are reused. Exact
@@ -143,7 +143,7 @@ Here `homdiag` assigns one estimated variance to all coefficients in a
 basis block, sets their correlations to zero, and allows the
 coefficients to vary by city. Despite their names, `city_trend_group`
 and `city_season_group` do not combine cities into artificial groups.
-Each is a one-to-one copy of `city_id` with the same 547 levels. The
+Each is a one-to-one copy of `city_id` with the same 588 levels. The
 copies let `glmmTMB` represent the city intercept, city trend
 coefficients, and city seasonal coefficients as three independent
 covariance blocks; every city still receives its own five trend and six
@@ -194,7 +194,7 @@ transparent. Fitting those blocks with `glmmTMB` reduced the full model
 to a sparse random-coefficient problem that could be estimated and
 reload-verified one offense at a time. This is not a general claim that
 `mgcv` factor smooths are infeasible. It is a practical result for this
-combination of 547 cities, 439,012 city-month-offense observations, two
+combination of 588 cities, 476,611 city-month-offense observations, two
 city-varying bases, and an observation-level random effect.
 
 # Global trends
@@ -204,9 +204,9 @@ gradual change shared across cities after removing seasonal,
 city-specific, and monthly variation. I use a separate vertical scale
 for each offense; otherwise property crime would flatten the lower-rate
 murder and rape series. Figures are produced with `ggplot2` ([Wickham
-2016](#ref-wickham2016)). From January 2017 through August 2026, the
-fitted burglary trend declined by 63.4%, robbery by 57.8%, murder by
-39.1%, and theft by 34.1%. Assault was the exception: its fitted global
+2016](#ref-wickham2016)). From January 2017 through September 2026, the
+fitted burglary trend declined by 63.7%, robbery by 58.0%, murder by
+40.5%, and theft by 34.1%. Assault was the exception: its fitted global
 trend ended 5.9% above its January 2017 level. These endpoint
 comparisons summarize the curves; they are not causal estimates. The
 paths between the endpoints are more useful than the percentage alone.
@@ -257,9 +257,9 @@ style="width:100.0%" data-fig-pos="H"
 alt="Observed robbery rate and fitted global and Philadelphia curves." />
 
 Across the series, Philadelphia’s fitted city curve differs from the
-global curve by an average of 2.02 on the logit scale. That average
-includes the city intercept. The departure ranges from 1.85 in March
-2017 to 2.24 in October 2022; movement within that range reflects the
+global curve by an average of 2.01 on the logit scale. That average
+includes the city intercept. The departure ranges from 1.84 in March
+2017 to 2.23 in October 2022; movement within that range reflects the
 city-specific trend and seasonal deviations. The largest fitted monthly
 row residual occurs in July 2020. It is not folded back into either
 smooth curve, which keeps an unusual month from being mistaken for a
@@ -281,7 +281,7 @@ style="width:100.0%" data-fig-pos="H" />
 Philadelphia burglary provides a useful contrast because several abrupt
 2020 changes are visible in the reported series but should not be
 absorbed into the city’s long-run trend. In the RTCI source snapshot
-downloaded on October 26, 2026 at 13:01 UTC, Philadelphia reported 722
+downloaded on November 23, 2026 at 14:04 UTC, Philadelphia reported 722
 burglaries in May, 1,347 in June, and 986 in October 2020. Those counts
 correspond to annualized monthly rates of 554.5, 1034.6, and 757.3 per
 100,000, respectively. These values are calculated directly from RTCI’s
@@ -333,13 +333,13 @@ a new city’s trajectory.
 
 | Offense             | First city                              | Second city                                     |
 |:--------------------|:----------------------------------------|:------------------------------------------------|
-| Murder              | Portland, OR (RMS 0.269; score 3.50)    | Baltimore, MD (RMS 0.245; score 3.28)           |
-| Rape                | Paulding, GA (RMS 0.779; score 4.56)    | State College, PA (RMS 0.676; score 4.17)       |
-| Robbery             | Arlington, VA (RMS 0.559; score 4.06)   | South San Francisco, CA (RMS 0.413; score 3.21) |
-| Assault             | Scranton, PA (RMS 0.845; score 4.77)    | Euclid, OH (RMS 0.576; score 3.71)              |
-| Burglary            | San Mateo, CA (RMS 0.587; score 4.21)   | Palatine, IL (RMS 0.554; score 4.03)            |
-| Theft               | Upper Darby, PA (RMS 0.539; score 5.05) | Vallejo, CA (RMS 0.510; score 4.88)             |
-| Motor Vehicle Theft | Tulare, CA (RMS 0.939; score 4.85)      | Burlington, VT (RMS 0.881; score 4.66)          |
+| Murder              | Portland, OR (RMS 0.277; score 3.41)    | Baltimore, MD (RMS 0.245; score 3.13)           |
+| Rape                | Paulding, GA (RMS 0.777; score 4.57)    | State College, PA (RMS 0.675; score 4.18)       |
+| Robbery             | Arlington, VA (RMS 0.559; score 4.11)   | South San Francisco, CA (RMS 0.416; score 3.25) |
+| Assault             | Scranton, PA (RMS 0.846; score 4.87)    | Odessa, TX (RMS 0.554; score 3.68)              |
+| Burglary            | San Mateo, CA (RMS 0.595; score 4.02)   | Palatine, IL (RMS 0.550; score 3.79)            |
+| Theft               | Upper Darby, PA (RMS 0.534; score 4.93) | Vallejo, CA (RMS 0.506; score 4.76)             |
+| Motor Vehicle Theft | Tulare, CA (RMS 0.948; score 4.72)      | Burlington, VT (RMS 0.881; score 4.51)          |
 
 Two cities with the largest standardized trend departures within each
 offense. RMS is calculated on the centered logit-scale spline departure;
@@ -371,13 +371,13 @@ pointwise, conditional interpretation as the trend ribbons.
 
 | Offense             | First city                              | Second city                                  |
 |:--------------------|:----------------------------------------|:---------------------------------------------|
-| Murder              | Chicago, IL (RMS 0.085; score 4.33)     | St Louis, MO (RMS 0.061; score 3.69)         |
-| Rape                | Paulding, GA (RMS 0.050; score 4.20)    | Colorado Springs, CO (RMS 0.047; score 4.03) |
-| Robbery             | Minneapolis, MN (RMS 0.105; score 4.09) | Prince George’s, MD (RMS 0.062; score 2.80)  |
-| Assault             | Cincinnati, OH (RMS 0.061; score 3.99)  | Decatur, IL (RMS 0.050; score 3.23)          |
-| Burglary            | Shawnee, KS (RMS 0.114; score 4.66)     | Minneapolis, MN (RMS 0.098; score 4.02)      |
-| Theft               | Burlington, VT (RMS 0.118; score 4.61)  | Manchester, NH (RMS 0.079; score 3.19)       |
-| Motor Vehicle Theft | Kalamazoo, MI (RMS 0.059; score 3.52)   | Galveston, TX (RMS 0.055; score 3.30)        |
+| Murder              | Chicago, IL (RMS 0.084; score 4.18)     | St Louis, MO (RMS 0.062; score 3.58)         |
+| Rape                | Paulding, GA (RMS 0.050; score 4.06)    | Colorado Springs, CO (RMS 0.047; score 3.93) |
+| Robbery             | Minneapolis, MN (RMS 0.108; score 4.14) | Salt Lake City, UT (RMS 0.076; score 3.24)   |
+| Assault             | Cincinnati, OH (RMS 0.063; score 3.89)  | Newark, NJ (RMS 0.052; score 3.17)           |
+| Burglary            | Shawnee, KS (RMS 0.113; score 4.47)     | Minneapolis, MN (RMS 0.097; score 3.88)      |
+| Theft               | Burlington, VT (RMS 0.119; score 4.57)  | Manchester, NH (RMS 0.078; score 3.14)       |
+| Motor Vehicle Theft | Boston, MA (RMS 0.066; score 3.75)      | Kalamazoo, MI (RMS 0.063; score 3.54)        |
 
 Two cities with the largest standardized seasonal departures within each
 offense. RMS is calculated from the city-specific Fourier departure over
@@ -417,20 +417,20 @@ predicted counts are monthly.
 
 | Offense             | City                 | Month |  $e$ | Pred. n | Obs. n |
 |:--------------------|:---------------------|:------|-----:|--------:|-------:|
-| Murder              | Las Vegas, NV        | 10/17 | +1.0 |    13.4 |     71 |
-| Murder              | San Antonio, TX      | 06/22 | +0.8 |    18.7 |     71 |
-| Rape                | Bismarck, ND         | 05/25 | +0.6 |     4.7 |     39 |
-| Rape                | Henry, GA            | 04/21 | +0.5 |     5.7 |     39 |
-| Robbery             | Vallejo, CA          | 10/25 | +0.7 |    25.8 |     91 |
-| Robbery             | Indianapolis, IN     | 06/19 | -0.5 |   214.5 |     90 |
-| Assault             | Bismarck, ND         | 05/25 | +1.4 |    14.7 |    101 |
-| Assault             | Indianapolis, IN     | 06/19 | -1.3 |   477.4 |     96 |
-| Burglary            | St. Clair Shores, MI | 12/24 | +2.1 |    10.4 |    129 |
-| Burglary            | Bismarck, ND         | 05/25 | +1.9 |    18.6 |    165 |
-| Theft               | Lubbock, TX          | 10/17 | -1.7 |   684.9 |     39 |
-| Theft               | Bismarck, ND         | 05/25 | +1.7 |   131.0 |    772 |
-| Motor Vehicle Theft | Columbus, OH         | 12/25 | -1.9 |   312.5 |      0 |
-| Motor Vehicle Theft | Cleveland, OH        | 12/25 | -1.6 |   211.8 |      0 |
+| Murder              | Las Vegas, NV        | 10/17 | +1.1 |    13.2 |     71 |
+| Murder              | San Antonio, TX      | 06/22 | +0.9 |    18.7 |     71 |
+| Rape                | Bismarck, ND         | 05/25 | +0.6 |     4.8 |     39 |
+| Rape                | Henry, GA            | 04/21 | +0.6 |     5.6 |     39 |
+| Robbery             | Vallejo, CA          | 10/25 | +0.7 |    25.6 |     91 |
+| Robbery             | Washington, DC       | 07/23 | +0.6 |   253.6 |    475 |
+| Assault             | Bismarck, ND         | 05/25 | +1.3 |    14.9 |    101 |
+| Assault             | Indianapolis, IN     | 06/19 | -1.3 |   484.2 |     96 |
+| Burglary            | St. Clair Shores, MI | 12/24 | +2.1 |    10.3 |    129 |
+| Burglary            | Bismarck, ND         | 05/25 | +1.9 |    18.7 |    165 |
+| Theft               | Lubbock, TX          | 10/17 | -1.7 |   682.4 |     39 |
+| Theft               | Bismarck, ND         | 05/25 | +1.7 |   131.1 |    772 |
+| Motor Vehicle Theft | Columbus, OH         | 12/25 | -1.9 |   319.7 |      0 |
+| Motor Vehicle Theft | Washoe, NV           | 06/17 | +1.7 |    12.0 |    105 |
 
 </div>
 
@@ -460,14 +460,14 @@ style="width:100.0%" data-fig-pos="H" />
 The preceding ranking asks which cities had the most unusual fitted
 month at any point in the series. For a current monitoring question, I
 instead restrict the comparison to the latest available observation
-within each offense. All 7 offenses currently end in August 2026. Within
-that single monthly cross-section, I rank cities by the absolute fitted
-observation-level effect $|e_{it}|$ and retain the two largest values
-for each offense. This identifies the clearest recent local departures
-after removing the global and city-specific trends, seasonal terms, city
-intercept, and shared time-period effect. The ranking is descriptive: it
-does not attach a separate hypothesis test to each city or account for
-revisions to the most recent data.
+within each offense. All 7 offenses currently end in September 2026.
+Within that single monthly cross-section, I rank cities by the absolute
+fitted observation-level effect $|e_{it}|$ and retain the two largest
+values for each offense. This identifies the clearest recent local
+departures after removing the global and city-specific trends, seasonal
+terms, city intercept, and shared time-period effect. The ranking is
+descriptive: it does not attach a separate hypothesis test to each city
+or account for revisions to the most recent data.
 
 For each selected city,
 <a href="#tbl-latest-residual-outliers" class="quarto-xref">Table 2</a>
@@ -484,22 +484,22 @@ standard error for the raw observed-minus-predicted difference.
 
 <div class="cell-output-display">
 
-| Offense             | City               |   $e$ | SE($e$) | Pred. n | Obs. n | Pred. rate | Obs. rate |
-|:--------------------|:-------------------|------:|--------:|--------:|-------:|-----------:|----------:|
-| Murder              | Memphis, TN        | +0.16 |    0.15 |    10.3 |     17 |       20.3 |      33.6 |
-| Murder              | Las Vegas, NV      | +0.14 |    0.16 |     7.3 |     13 |        5.1 |       9.1 |
-| Rape                | Toledo, OH         | -0.21 |    0.13 |    14.1 |      0 |       63.8 |       0.0 |
-| Rape                | Montgomery, MD     | +0.17 |    0.12 |    22.9 |     36 |       29.8 |      46.7 |
-| Robbery             | Chicago, IL        | +0.28 |    0.07 |   391.2 |    535 |      172.9 |     236.4 |
-| Robbery             | Toledo, OH         | -0.20 |    0.12 |    16.3 |      1 |       73.8 |       4.5 |
-| Assault             | Toledo, OH         | -0.94 |    0.14 |    77.4 |      2 |      351.2 |       9.1 |
-| Assault             | Portland, OR       | -0.45 |    0.15 |    21.2 |      0 |       40.3 |       0.0 |
-| Burglary            | Green Township, OH | +0.96 |    0.16 |    13.9 |     59 |      276.9 |    1172.8 |
-| Burglary            | Toledo, OH         | -0.96 |    0.15 |    66.7 |      3 |      302.7 |      13.6 |
-| Theft               | Toledo, OH         | -0.97 |    0.10 |   194.0 |     20 |      880.3 |      90.7 |
-| Theft               | Hamilton, OH       | -0.58 |    0.11 |    57.0 |      0 |     1066.6 |       0.0 |
-| Motor Vehicle Theft | High Point, NC     | +0.73 |    0.14 |    24.2 |     69 |      242.7 |     692.4 |
-| Motor Vehicle Theft | Waterbury, CT      | +0.70 |    0.13 |    32.2 |     83 |      332.1 |     855.5 |
+| Offense             | City             |   $e$ | SE($e$) | Pred. n | Obs. n | Pred. rate | Obs. rate |
+|:--------------------|:-----------------|------:|--------:|--------:|-------:|-----------:|----------:|
+| Murder              | Philadelphia, PA | -0.19 |    0.16 |    14.5 |      6 |       11.1 |       4.6 |
+| Murder              | Atlanta, GA      | +0.16 |    0.16 |     6.9 |     13 |       15.7 |      29.7 |
+| Rape                | Lewisville, TX   | +0.17 |    0.13 |     5.3 |     15 |       45.9 |     130.0 |
+| Rape                | Montgomery, TX   | +0.15 |    0.12 |    26.2 |     38 |       50.4 |      73.2 |
+| Robbery             | Washington, DC   | +0.28 |    0.09 |    95.5 |    144 |      165.2 |     249.1 |
+| Robbery             | Columbus, OH     | -0.24 |    0.10 |    70.0 |     40 |       89.4 |      51.1 |
+| Assault             | Rocky Mount, NC  | -0.42 |    0.15 |    20.8 |      0 |      457.4 |       0.0 |
+| Assault             | Elizabeth, NJ    | -0.38 |    0.15 |    19.6 |      1 |      166.9 |       8.5 |
+| Burglary            | Racine, WI       | -0.59 |    0.17 |    32.5 |      5 |      499.2 |      76.9 |
+| Burglary            | Pleasanton, CA   | +0.55 |    0.18 |     6.8 |     24 |      109.7 |     385.6 |
+| Theft               | Elizabeth, NJ    | -0.75 |    0.10 |   135.3 |     23 |     1149.8 |     195.5 |
+| Theft               | Rocky Mount, NC  | -0.63 |    0.11 |    69.9 |      3 |     1536.1 |      66.0 |
+| Motor Vehicle Theft | Chesterfield, VA | +0.99 |    0.12 |    38.5 |    128 |      116.4 |     386.7 |
+| Motor Vehicle Theft | Elizabeth, NJ    | -0.63 |    0.16 |    31.4 |      1 |      266.7 |       8.5 |
 
 </div>
 
@@ -589,7 +589,7 @@ would tend to look the most distinctive. The shared variance parameters
 let well-supported city patterns depart from the global curve while
 pulling unstable patterns toward it ([Pedersen et al.
 2019](#ref-pedersen2019); [Simpson 2017](#ref-simpson2017)). This is
-especially important when comparing 547 cities with very different
+especially important when comparing 588 cities with very different
 populations and crime counts.
 
 A useful future extension would turn the residual screen into a formal
