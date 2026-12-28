@@ -221,8 +221,9 @@ the same validated model run.
 
    The script refuses to deploy unless the checked-out branch is `main`, the
    tracked app source is clean, and local `main` exactly matches
-   `origin/main`. It builds an isolated temporary worktree, replaces the site
-   bundle on `gh-pages`, commits it, pushes it, and verifies the remote commit.
+   `origin/main`. It builds the site in an isolated temporary directory under
+   the process temp path (outside the repository), replaces the site bundle on
+   `gh-pages`, commits it, pushes it, and verifies the remote commit.
    It publishes the crime-partitioned decomposition files, not the unused
    164 MB combined `decomposition.csv`, and never publishes fitted models.
 6. Verify the deployment without changing either branch:
@@ -254,6 +255,13 @@ the same validated model run.
   `src/native_command.ps1` keeps stderr out of parsed Git output, and
   `src/data/raw/*.csv` is marked `eol=lf` in `.gitattributes`. The notice can
   still appear in the log. It is not a changed file.
+- GitHub Pages deployment previously created a worktree under
+  `tmp/github-pages-deploy-*`. Because this checkout lives in Dropbox, the
+  worktree files and `.git/worktrees/<name>/index` were synced, and Windows
+  Git failed with `Unable to write new index file` during `git rm`. Staging
+  now uses a standalone temporary repository under the process temp directory.
+  The deploy script also removes leftover `tmp/github-pages-deploy-*`
+  worktrees from the old mechanism.
 - Do not request `predict(..., cov.fit = TRUE)` for city/global contrasts on a
   full saved model. `glmmTMB` attempts covariance calculations over the complete
   random-effect system and exhausted the WSL session in testing. The saved

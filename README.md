@@ -29,8 +29,10 @@ powershell -ExecutionPolicy Bypass -File src/deploy_github_pages.ps1 -CheckOnly
 ```
 
 The script requires local `main` to match `origin/main`, builds the site in an
-isolated temporary worktree, and records the deployed main commit plus SHA-256
-file hashes in `deployment.json`. It replaces only the published app bundle;
+isolated temporary directory outside the repository, and records the deployed
+main commit plus SHA-256 file hashes in `deployment.json`. Staging stays out of
+the checkout so Git index writes are not blocked when the repository lives in a
+synced folder such as Dropbox. It replaces only the published app bundle;
 the fitted models and the unused 164 MB combined decomposition CSV are not
 published. A failed or interrupted push cannot silently report a successful
 deployment.
