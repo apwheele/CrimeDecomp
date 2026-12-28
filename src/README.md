@@ -69,6 +69,13 @@ Run the whole suite from `src/` with `conda run -n r2026 Rscript run_tests.R`
 (from PowerShell: under Git Bash, its own DLLs on `PATH` stop `readr` and
 `testthat` from loading).
 
+PowerShell release helpers:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File src/test_native_command.ps1
+powershell -ExecutionPolicy Bypass -File src/test_deploy_github_pages.ps1
+```
+
 The default runner fits one sparse aggregated-binomial `glmmTMB` model at a
 time per crime type. Each model has a global intercept, a five-column natural
 cubic spline trend, a three-harmonic cyclic Fourier season, a mean-zero city

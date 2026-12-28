@@ -10,12 +10,18 @@ $ErrorActionPreference = "Stop"
 $repositoryRoot = [System.IO.Path]::GetFullPath(
   (Join-Path -Path $PSScriptRoot -ChildPath "..")
 )
-$temporaryParent = Join-Path $repositoryRoot "tmp"
+# Keep staging, the Git index, and object writes outside the repository.
+# A checkout inside Dropbox can lock newly written files and break Git's
+# index.lock rename on Windows, and leftover worktrees under tmp\ were
+# stranded when that happened.
+$temporaryParent = [System.IO.Path]::GetFullPath((Join-Path (
+  [System.IO.Path]::GetTempPath()
+) "CrimeDecomp"))
 $stagingRoot = Join-Path (
   $temporaryParent
 ) ("github-pages-deploy-" + [guid]::NewGuid().ToString("N"))
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-$worktreeAdded = $false
+$stagingCreated = $false
 
 . (Join-Path $PSScriptRoot "native_command.ps1")
 
@@ -48,6 +54,182 @@ function Invoke-GitCapture {
     Write-Host $split.Stderr
   }
   return $split.Stdout
+}
+
+function Get-GitConfigValue {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$WorkingDirectory,
+    [Parameter(Mandatory = $true)]
+    [string]$Key
+  )
+
+  $previousErrorActionPreference = $ErrorActionPreference
+  try {
+    $ErrorActionPreference = "Continue"
+    $value = & git -C $WorkingDirectory config --get -- $Key 2>$null
+    $exitCode = $LASTEXITCODE
+  } finally {
+    $ErrorActionPreference = $previousErrorActionPreference
+  }
+  if ($exitCode -ne 0) {
+    return $null
+  }
+  $text = ([string]$value).Trim()
+  if ([string]::IsNullOrWhiteSpace($text)) {
+    return $null
+  }
+  return $text
+}
+
+function Copy-GitIdentity {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$SourceDirectory,
+    [Parameter(Mandatory = $true)]
+    [string]$DestinationDirectory
+  )
+
+  foreach ($key in @(
+      "user.name",
+      "user.email",
+      "commit.gpgsign",
+      "gpg.format",
+      "user.signingkey"
+    )) {
+    $value = Get-GitConfigValue -WorkingDirectory $SourceDirectory -Key $key
+    if ($null -ne $value) {
+      Invoke-GitCapture -WorkingDirectory $DestinationDirectory `
+        -Arguments @("config", $key, $value) | Out-Null
+    }
+  }
+}
+
+function Test-PathInsideDirectory {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Path,
+    [Parameter(Mandatory = $true)]
+    [string]$Directory
+  )
+
+  $fullPath = [System.IO.Path]::GetFullPath($Path)
+  $fullDirectory = [System.IO.Path]::GetFullPath($Directory)
+  if ([string]::Equals(
+      $fullPath,
+      $fullDirectory,
+      [System.StringComparison]::OrdinalIgnoreCase
+    )) {
+    return $true
+  }
+  $prefix = $fullDirectory.TrimEnd(
+    [System.IO.Path]::DirectorySeparatorChar,
+    [System.IO.Path]::AltDirectorySeparatorChar
+  ) + [System.IO.Path]::DirectorySeparatorChar
+  return $fullPath.StartsWith(
+    $prefix,
+    [System.StringComparison]::OrdinalIgnoreCase
+  )
+}
+
+function Remove-DirectoryWithRetry {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Path,
+    [Parameter(Mandatory = $true)]
+    [string]$Label
+  )
+
+  if (-not (Test-Path -LiteralPath $Path)) {
+    return
+  }
+  for ($cleanupAttempt = 1; $cleanupAttempt -le 5; $cleanupAttempt++) {
+    try {
+      Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction Stop
+      return
+    } catch {
+      if ($cleanupAttempt -eq 5) {
+        Write-Warning (
+          "Could not remove ${Label} after 5 attempts: $Path. " +
+          $_.Exception.Message
+        )
+      } else {
+        Start-Sleep -Milliseconds (250 * $cleanupAttempt)
+      }
+    }
+  }
+}
+
+function Remove-LegacyGitHubPagesWorktrees {
+  $legacyParent = Join-Path $repositoryRoot "tmp"
+  $legacyPrefix = [System.IO.Path]::GetFullPath($legacyParent) + `
+    [System.IO.Path]::DirectorySeparatorChar
+  $legacyNamePrefix = "github-pages-deploy-"
+
+  $worktreeText = ""
+  try {
+    $worktreeText = Invoke-GitCapture -WorkingDirectory $repositoryRoot `
+      -Arguments @("worktree", "list", "--porcelain")
+  } catch {
+    Write-Warning "Could not list Git worktrees while cleaning leftover GitHub Pages staging: $($_.Exception.Message)"
+  }
+
+  $legacyWorktrees = @()
+  foreach ($line in @($worktreeText -split "`r?`n")) {
+    if ($line -notmatch "^worktree (.+)$") {
+      continue
+    }
+    $worktreePath = [System.IO.Path]::GetFullPath($Matches[1])
+    $leaf = [System.IO.Path]::GetFileName($worktreePath)
+    if ($worktreePath.StartsWith(
+        $legacyPrefix,
+        [System.StringComparison]::OrdinalIgnoreCase
+      ) -and $leaf.StartsWith(
+        $legacyNamePrefix,
+        [System.StringComparison]::OrdinalIgnoreCase
+      )) {
+      $legacyWorktrees += $worktreePath
+    }
+  }
+
+  foreach ($worktreePath in $legacyWorktrees) {
+    $previousErrorActionPreference = $ErrorActionPreference
+    try {
+      $ErrorActionPreference = "Continue"
+      & git -C $repositoryRoot worktree remove --force -- $worktreePath
+      $removeExit = $LASTEXITCODE
+    } finally {
+      $ErrorActionPreference = $previousErrorActionPreference
+    }
+    if ($removeExit -ne 0) {
+      Write-Warning "Could not remove leftover GitHub Pages worktree: $worktreePath"
+      Remove-DirectoryWithRetry -Path $worktreePath -Label "leftover GitHub Pages worktree"
+    }
+  }
+
+  $previousErrorActionPreference = $ErrorActionPreference
+  try {
+    $ErrorActionPreference = "Continue"
+    & git -C $repositoryRoot worktree prune
+  } finally {
+    $ErrorActionPreference = $previousErrorActionPreference
+  }
+
+  if (Test-Path -LiteralPath $legacyParent -PathType Container) {
+    $leftoverDirectories = @(
+      Get-ChildItem -LiteralPath $legacyParent -Directory -ErrorAction SilentlyContinue |
+        Where-Object {
+          $_.Name.StartsWith(
+            $legacyNamePrefix,
+            [System.StringComparison]::OrdinalIgnoreCase
+          )
+        }
+    )
+    foreach ($directory in $leftoverDirectories) {
+      Remove-DirectoryWithRetry -Path $directory.FullName `
+        -Label "leftover GitHub Pages staging directory"
+    }
+  }
 }
 
 function Assert-GitQuiet {
@@ -106,8 +288,8 @@ foreach ($file in $dataFiles) {
 }
 
 $cityOverviewSourceDir = Join-Path $repositoryRoot "src\data\app\city_overview"
-$cityOverviewFiles = Get-ChildItem -LiteralPath $cityOverviewSourceDir -Filter "*.csv" -File `
-  -ErrorAction Stop
+$cityOverviewFiles = @(Get-ChildItem -LiteralPath $cityOverviewSourceDir -Filter "*.csv" -File `
+  -ErrorAction Stop)
 if ($cityOverviewFiles.Count -eq 0) {
   throw "No per-city overview CSVs found in $cityOverviewSourceDir. Run src/run_model.R first."
 }
@@ -174,17 +356,39 @@ if (-not $stagingFullPath.StartsWith(
   )) {
   throw "Refusing to use an unexpected staging path: $stagingFullPath"
 }
+if (Test-PathInsideDirectory -Path $stagingFullPath -Directory $repositoryRoot) {
+  throw "Refusing to stage GitHub Pages inside the repository: $stagingFullPath"
+}
 
 try {
-  New-Item -ItemType Directory -Path $temporaryParent -Force | Out-Null
-  $worktreeOutput = Invoke-GitCapture -WorkingDirectory $repositoryRoot `
-    -Arguments @(
-      "worktree", "add", "--detach", $stagingRoot,
-      "refs/remotes/$Remote/gh-pages"
-    )
-  $worktreeAdded = $true
-  if ($worktreeOutput) {
-    Write-Host $worktreeOutput
+  Remove-LegacyGitHubPagesWorktrees
+
+  New-Item -ItemType Directory -Path $stagingRoot -Force | Out-Null
+  $stagingCreated = $true
+  Write-Host "Preparing GitHub Pages staging in $stagingRoot"
+
+  $initOutput = Invoke-GitCapture -WorkingDirectory $stagingRoot `
+    -Arguments @("init")
+  if ($initOutput) {
+    Write-Host $initOutput
+  }
+  Copy-GitIdentity -SourceDirectory $repositoryRoot `
+    -DestinationDirectory $stagingRoot
+
+  $pagesFetchOutput = Invoke-GitCapture -WorkingDirectory $stagingRoot -Arguments @(
+    "fetch",
+    "--no-tags",
+    "--",
+    $repositoryRoot,
+    "refs/remotes/$Remote/gh-pages"
+  )
+  if ($pagesFetchOutput) {
+    Write-Host $pagesFetchOutput
+  }
+  $checkoutOutput = Invoke-GitCapture -WorkingDirectory $stagingRoot `
+    -Arguments @("checkout", "--detach", "FETCH_HEAD")
+  if ($checkoutOutput) {
+    Write-Host $checkoutOutput
   }
 
   $removeOutput = Invoke-GitCapture -WorkingDirectory $stagingRoot -Arguments @(
@@ -296,8 +500,30 @@ try {
   $deploymentCommit = Invoke-GitCapture -WorkingDirectory $stagingRoot `
     -Arguments @("rev-parse", "HEAD")
 
-  $pushOutput = Invoke-GitCapture -WorkingDirectory $stagingRoot `
-    -Arguments @("push", $Remote, "HEAD:refs/heads/gh-pages")
+  # Push from the repository so existing remote credentials and URL rewrites
+  # still apply. Fetching the new commit does not write the working-tree index.
+  $importOutput = Invoke-GitCapture -WorkingDirectory $repositoryRoot -Arguments @(
+    "fetch",
+    "--no-tags",
+    "--",
+    $stagingRoot,
+    "HEAD"
+  )
+  if ($importOutput) {
+    Write-Host $importOutput
+  }
+  $importedCommit = Invoke-GitCapture -WorkingDirectory $repositoryRoot `
+    -Arguments @("rev-parse", "FETCH_HEAD")
+  if ($importedCommit -ne $deploymentCommit) {
+    throw @"
+The staged GitHub Pages commit could not be imported for push.
+Expected: $deploymentCommit
+Imported: $importedCommit
+"@
+  }
+
+  $pushOutput = Invoke-GitCapture -WorkingDirectory $repositoryRoot `
+    -Arguments @("push", $Remote, "${deploymentCommit}:refs/heads/gh-pages")
   if ($pushOutput) {
     Write-Host $pushOutput
   }
@@ -316,12 +542,8 @@ Remote:   $remotePagesCommit
   Write-Host "Deployed main $mainCommit to $Remote/gh-pages."
   Write-Host "GitHub Pages commit: $deploymentCommit"
 } finally {
-  if ($worktreeAdded) {
-    & git -C $repositoryRoot worktree remove --force -- $stagingRoot
-    if ($LASTEXITCODE -ne 0) {
-      Write-Warning "Could not remove temporary worktree: $stagingRoot"
-    }
-  } elseif (Test-Path -LiteralPath $stagingRoot) {
-    Remove-Item -LiteralPath $stagingRoot -Recurse -Force
+  if ($stagingCreated -or (Test-Path -LiteralPath $stagingRoot)) {
+    Remove-DirectoryWithRetry -Path $stagingRoot `
+      -Label "temporary GitHub Pages staging directory"
   }
 }
